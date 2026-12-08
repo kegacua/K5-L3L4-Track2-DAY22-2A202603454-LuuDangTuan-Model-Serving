@@ -109,6 +109,7 @@ async def complete(url: str, payload: dict, timeout: float = 300.0) -> Result:
                             r.text += msg["content"]
                         if msg.get("stop"):
                             r.timings = msg.get("timings") or {}
+                            r.n_out = r.timings.get("predicted_n", r.n_out)
                             r.tokens_cached = msg.get("tokens_cached")
                         if "error" in msg:
                             r.error = str(msg["error"])

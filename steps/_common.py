@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import locale
 import subprocess
 import sys
 import time
@@ -14,6 +15,9 @@ sys.path.insert(0, str(ROOT))
 RESULTS = ROOT / "results"
 SUBMISSION = ROOT / "submission"
 MODELS = Path(os.environ.get("N22_MODELS", ROOT / "models"))
+
+if sys.stdout.encoding and not sys.stdout.encoding.lower().startswith("utf"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 
 def machine() -> dict:
@@ -35,6 +39,14 @@ def machine() -> dict:
             gpu = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"], capture_output=True, text=True)
             if gpu.returncode == 0 and gpu.stdout.strip():
                 info["gpu"] = gpu.stdout.strip().splitlines()[0]
+        elif platform.system() == "Windows":
+            cmd = ("$cpu = Get-CimInstance Win32_Processor; $os = Get-CimInstance Win32_OperatingSystem; "
+                   "[PSCustomObject]@{chip=$cpu.Name; cores=$cpu.NumberOfCores; "
+                   "logical_cores=$cpu.NumberOfLogicalProcessors; ram_gib=[math]::Round($os.TotalVisibleMemorySize / 1MB, 2); "
+                   "os=$os.Caption} | ConvertTo-Json -Compress")
+            out = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True,
+                                 encoding=locale.getpreferredencoding(False), timeout=15, check=True)
+            info.update(json.loads(out.stdout))
         else:
             info["chip"] = platform.processor()
     except Exception:  # noqa: BLE001 - metadata is best effort

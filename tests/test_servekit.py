@@ -99,6 +99,16 @@ def test_knee_stops_at_first_miss():
     assert load.knee([{"rate": 1, "ttft_p95_s": 0.5, "stable": True}, {"rate": 2, "ttft_p95_s": 1.5, "stable": False}], 2.0) == 1
 
 
+def test_knee_requires_itl_slo_before_higher_rates_count():
+    points = [
+        {"rate": 1, "ttft_p95_s": 0.5, "itl_p95_s": 0.10, "stable": True},
+        {"rate": 2, "ttft_p95_s": 0.7, "itl_p95_s": 0.12, "stable": True},
+        {"rate": 3, "ttft_p95_s": 0.9, "itl_p95_s": 0.09, "stable": True},
+    ]
+    assert load.knee(points, 2.0, slo_itl=0.10) == 1
+    assert load.knee(points, 2.0) == 3
+
+
 def test_summarize_flags_a_growing_queue():
     from servekit.client import Result
     steady = [Result(ok=True, ttft=0.1, e2e=0.4, n_out=4) for _ in range(20)]

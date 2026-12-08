@@ -14,8 +14,8 @@ from pathlib import Path
 def find(binary: str) -> str:
     """Find a llama.cpp binary: $LLAMA_BIN_DIR first, then PATH."""
     d = os.environ.get("LLAMA_BIN_DIR")
-    if d and (Path(d) / binary).exists():
-        return str(Path(d) / binary)
+    if d and (p := shutil.which(binary, path=d)):
+        return p
     p = shutil.which(binary)
     if not p:
         raise SystemExit(
@@ -27,7 +27,10 @@ def find(binary: str) -> str:
 
 def version() -> str:
     try:
-        out = subprocess.run([find("llama-server"), "--version"], capture_output=True, text=True, timeout=30)
+        out = subprocess.run([find("llama-server"), "--version"], capture_output=True, encoding="utf-8", errors="replace", timeout=30)
+        for line in (out.stdout + out.stderr).splitlines():
+            if line.startswith("version:"):
+                return line.removeprefix("version:").strip()
         return " ".join((out.stdout + out.stderr).split())[:160]
     except Exception as e:  # noqa: BLE001 - only used as a label in results
         return f"unknown ({e})"
@@ -66,9 +69,14 @@ def llama_server(model: str, port: int = 8792, ctx: int = 4096, parallel: int = 
             time.sleep(0.4)
         yield url, argv
     finally:
-        proc.send_signal(signal.SIGINT)
+        if proc.poll() is None:
+            if os.name == "nt":
+                proc.terminate()
+            else:
+                proc.send_signal(signal.SIGINT)
         try:
             proc.wait(timeout=20)
         except subprocess.TimeoutExpired:
             proc.kill()
+            proc.wait()
         fh.close()

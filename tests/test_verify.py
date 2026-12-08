@@ -21,7 +21,7 @@ def run(tmp: Path, report: str, edit=None) -> tuple[int, str]:
     (tmp / "submission" / "REPORT.md").write_text(report, encoding="utf-8")
     if edit:
         edit(tmp)
-    p = subprocess.run([sys.executable, str(tmp / "verify.py")], capture_output=True, text=True)
+    p = subprocess.run([sys.executable, "-X", "utf8", str(tmp / "verify.py")], capture_output=True, encoding="utf-8")
     return p.returncode, p.stdout
 
 
@@ -31,7 +31,8 @@ def test_example_report_passes(tmp_path):
 
 
 def test_blank_template_fails(tmp_path):
-    code, out = run(tmp_path, (ROOT / "submission" / "REPORT.md").read_text(encoding="utf-8"))
+    report = (ROOT / "reference" / "REPORT-example.md").read_text(encoding="utf-8")
+    code, out = run(tmp_path, report + "\n[điền giới hạn]\n")
     assert code == 1 and "đã điền" in out
 
 
