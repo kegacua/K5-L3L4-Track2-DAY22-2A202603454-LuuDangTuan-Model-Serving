@@ -113,8 +113,12 @@ def check_report(kv, po, qu, sw) -> None:
 
     if sw:
         ks = [c.get("knee_rate") for c in sw.get("curves", []) if c.get("knee_rate") is not None]
-        rec("PASS" if not ks or any(appears(k) for k in ks) else "FAIL", "REPORT · số knee", "REPORT có ít nhất một giá trị knee của results/sweep.json"
-            if not ks or any(appears(k) for k in ks) else f"không thấy knee nào trong {ks} ở REPORT")
+        if not ks:
+            rec("PASS", "REPORT · số knee", "không có rate nào đạt knee trong results/sweep.json")
+        else:
+            matched = any(appears(k) for k in ks)
+            rec("PASS" if matched else "FAIL", "REPORT · số knee", "REPORT có ít nhất một giá trị knee của results/sweep.json"
+                if matched else f"không thấy knee nào trong {ks} ở REPORT")
     if qu and qu.get("rows"):
         named = [r for r in qu["rows"] if r.get("model", "").replace(".gguf", "") in t]
         rec("PASS" if named else "FAIL", "REPORT · tên bản quant", "REPORT nêu tên bản quant khuyến nghị" if named else "không thấy tên file quant nào")
