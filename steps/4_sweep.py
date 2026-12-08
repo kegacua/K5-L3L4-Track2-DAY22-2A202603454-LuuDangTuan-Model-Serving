@@ -51,6 +51,21 @@ async def warm_up(url, make, np_):
     return out
 
 
+def plot_sweep(curves: list[dict], prefix: str, slo_ttft: float) -> None:
+    marks = []
+    for curve in curves:
+        rate = curve["knee_rate"]
+        if rate is not None:
+            ttft = next(p["ttft_p95_s"] for p in curve["points"] if p["rate"] == rate)
+            marks.append((rate, ttft, f"knee np{curve['np']}"))
+    svgplot.lines(
+        ROOT / "results" / "sweep.svg",
+        [{"name": f"-np {curve['np']}", "pts": [(p["rate"], p["ttft_p95_s"]) for p in curve["points"]]} for curve in curves],
+        title=f"p95 TTFT theo tốc độ đến (open-loop, {prefix} prefix)", xlabel="request/giây", ylabel="p95 TTFT (s)",
+        hline=(slo_ttft, f"SLO {slo_ttft:g} s"), marks=marks,
+    )
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model")
@@ -108,15 +123,7 @@ def main():
     print(table([[c["np"], c["knee_rate"], max((p["goodput_rps"] or 0) for p in c["points"]),
                   next((f"{p['itl_p50_s'] * 1000:.0f}" for p in c["points"] if p["itl_p50_s"]), None)] for c in curves],
                 ["-np", "knee (req/s)", "goodput max (req/s)", "ITL p50 lúc tải nhẹ (ms)"]))
-    marks = []
-    for c in curves:
-        if c["knee_rate"] is not None:
-            y = next(p["ttft_p95_s"] for p in c["points"] if p["rate"] == c["knee_rate"])
-            marks.append((c["knee_rate"], y, f"knee np{c['np']}"))
-    svgplot.lines(ROOT / "results" / "sweep.svg",
-                  [{"name": f"-np {c['np']}", "pts": [(p["rate"], p["ttft_p95_s"]) for p in c["points"]]} for c in curves],
-                  title=f"p95 TTFT theo tốc độ đến (open-loop, {a.prefix} prefix)", xlabel="request/giây", ylabel="p95 TTFT (s)",
-                  hline=(a.slo_ttft, f"SLO {a.slo_ttft:g} s"), marks=marks, ymax=max(a.slo_ttft * a.stop_factor, a.slo_ttft * 1.5))
+    plot_sweep(curves, a.prefix, a.slo_ttft)
     save("sweep.json", stamp(f"llama.cpp {version()}", model=Path(model).name,
                              slo={"ttft_p95_s": a.slo_ttft, "itl_s": a.slo_itl, "itl_stat": "p95 of per-request means"},
                              load={"kind": "open-loop poisson", "burstiness": a.burstiness, "n_per_rate": a.n, "n_predict": a.n_predict,
